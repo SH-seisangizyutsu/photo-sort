@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>写真整理アプリ</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#fff; --ink:#1f2328; --sub:#626a73; --line:#d8dce1;
+  --accent:#0b6bcb; --accent-ink:#fff; --sel:#16a34a; --warn:#c2410c; --danger:#b91c1c;
+  --p0:#8d6e63; --p1:#1e88e5; --p2:#2e9d4a; --p3:#d9443a;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:14px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;padding:6px 12px}
+button:hover{background:#eef2f6}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.primary:hover{filter:brightness(1.08)}
+button.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+input[type=text],textarea,select{font:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff;color:var(--ink)}
+input[readonly]{background:#f0f2f4}
+
+header{height:56px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:nowrap;overflow-x:auto}
+header h1{font-size:16px;margin:0 8px 0 0;white-space:nowrap}
+header button,header select{white-space:nowrap;flex-shrink:0}
+header .sep{width:1px;height:28px;background:var(--line)}
+header .folder{font-size:12px;color:var(--sub);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header label.rad{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px}
+#stats{margin-left:auto;font-size:13px;color:var(--sub);white-space:nowrap}
+
+main{height:calc(100% - 56px);display:flex}
+#map{flex:1;min-width:0}
+aside{width:460px;max-width:50vw;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#sideHead{padding:12px 14px;border-bottom:1px solid var(--line)}
+#sideHead h2{font-size:15px;margin:0 0 4px}
+#sideHead .sub{color:var(--sub);font-size:12px}
+#sideHead .tools{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#sideBody{flex:1;overflow:auto;padding:10px}
+#sideFoot{border-top:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:8px}
+#sideFoot .cnt{font-weight:600}
+#sideFoot .spacer{flex:1}
+
+.help{color:var(--sub);line-height:1.9;padding:8px}
+.help ol{padding-left:20px;margin:6px 0}
+.help b{color:var(--ink)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.card{position:relative;border:2px solid transparent;border-radius:8px;background:#f0f2f4;cursor:pointer;user-select:none;overflow:hidden}
+.card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#dfe3e8}
+.card .dt{font-size:11px;padding:3px 6px;color:var(--sub);white-space:nowrap}
+.card .chk{position:absolute;top:6px;left:6px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700}
+.card.on{border-color:var(--sel)}
+.card.on .chk{background:var(--sel)}
+.card.on .chk::after{content:"✓"}
+.card .tag{position:absolute;left:6px;bottom:24px;color:#fff;font-size:11px;padding:1px 6px;border-radius:4px;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{padding:3px 10px;border-radius:14px;font-size:12px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+#sideHead .tools button{padding:4px 9px;font-size:13px}
+.card .nogeo{position:absolute;top:6px;right:6px;font-size:10px;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:1px 4px}
+
+/* map pins */
+.pinwrap{background:none;border:none}
+.pin{position:relative;width:64px;height:64px;border:3px solid #fff;border-radius:8px;background:#cfd5db;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.pin img{width:100%;height:100%;object-fit:cover;border-radius:5px;display:block}
+.pin img:not([src]){visibility:hidden}
+.pin::after{content:"";position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);border:8px solid transparent;border-top-color:#fff}
+.pin .cnt{position:absolute;top:-9px;right:-9px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#d9443a;color:#fff;font-size:12px;line-height:22px;text-align:center;font-style:normal}
+.pin .selcnt{display:none;position:absolute;bottom:-9px;left:-9px;height:20px;padding:0 6px;border-radius:10px;background:var(--sel);color:#fff;font-size:11px;line-height:20px;font-style:normal}
+.has-sel .pin .selcnt{display:block}
+.active .pin{border-color:#f59e0b}
+.active .pin::after{border-top-color:#f59e0b}
+.propmk{background:none;border:none}
+.propmk div{display:inline-block;white-space:nowrap;background:#334155;color:#fff;font-size:11px;padding:2px 6px;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.4);transform:translate(-50%,-100%)}
+
+/* overlay / modal */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;z-index:2000}
+.overlay.show{display:flex}
+#step .box{margin:auto;width:min(1200px,96vw);height:94vh;background:var(--panel);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
+#step .bhead{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+#step .bhead h2{margin:0;font-size:16px}
+#step .bbody{flex:1;overflow:auto;padding:0 16px 14px}
+#step .bbody>section:first-child{margin-top:14px}
+.stickyTop{position:sticky;top:0;z-index:5;background:var(--panel);margin:-12px -14px 10px;padding:12px 14px 2px;border-bottom:1px solid var(--line);box-shadow:0 6px 8px -6px rgba(0,0,0,.25);border-radius:8px 8px 0 0}
+#step .bfoot{border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center}
+section.blk{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:14px}
+section.blk h3{margin:0 0 10px;font-size:14px}
+.phasebar{display:flex;height:26px;border-radius:6px;overflow:hidden;margin-bottom:10px;border:1px solid var(--line)}
+.phasebar div{display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;transition:flex-grow .1s}
+.sliders{display:grid;grid-template-columns:200px 1fr 230px;gap:6px 12px;align-items:center;margin-bottom:12px}
+.sliders input[type=range]{width:100%}
+.sliders .lbl{font-size:13px}
+.sliders .val{font-size:12px;color:var(--sub)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.scard{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.scard .band{color:#fff;font-size:12px;padding:3px 6px;display:flex;justify-content:space-between}
+.scard .im{position:relative}
+.scard img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#dfe3e8;cursor:zoom-in}
+.scard .no{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;border-radius:4px;padding:0 5px}
+.scard .meta{font-size:11px;color:var(--sub);padding:3px 6px}
+.scard .ctl{display:flex;gap:4px;padding:0 6px 6px}
+.scard .ctl select{flex:1;padding:3px 4px;font-size:12px;min-width:0}
+.scard .ctl button{padding:3px 6px;font-size:12px}
+.scard .tg{display:none;gap:4px;align-items:center;padding:0 6px 6px}
+.scard.kan .tg{display:flex}
+.scard .tg input{margin:0;width:16px;height:16px;flex-shrink:0}
+.scard .tg button{flex:1;min-width:0;padding:3px 6px;font-size:12px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-color:#e3a19b;background:#fff5f4}
+.scard .tg button.has{background:#d9443a;border-color:#d9443a;color:#fff}
+.scard.chk{box-shadow:0 0 0 3px #f59e0b}
+#tagBar{display:none;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:8px 10px;background:#fff5f4;border:1px solid #f1c4bf;border-radius:6px;font-size:13px}
+#tagBar.show{display:flex}
+#tagBar button{padding:4px 10px;font-size:13px}
+.tgrp{margin:8px 0 4px;font-size:12px;color:var(--sub);font-weight:600}
+.tchips{display:flex;flex-wrap:wrap;gap:6px}
+.tchip{padding:4px 10px;border-radius:14px;font-size:13px}
+.tchip.on{background:#d9443a;border-color:#d9443a;color:#fff}
+#tgTxt{width:100%;height:260px;font-size:13px;line-height:1.5}
+.scard.ex{opacity:.4}
+.scard.ex .band{background:#6b7280 !important}
+.scard.ov .band{outline:2px dashed #fff;outline-offset:-4px}
+.form{display:grid;grid-template-columns:110px 1fr;gap:8px 12px;align-items:center;max-width:720px}
+.form textarea{min-height:56px;resize:vertical}
+.modes{display:flex;gap:18px;margin-bottom:10px;flex-wrap:wrap}
+.note{background:#fff7e6;border:1px solid #f3c77a;border-radius:6px;padding:8px 10px;margin:0 0 10px;font-size:13px}
+.note button{margin-left:8px;padding:3px 10px}
+.preview{font-family:Consolas,monospace;font-size:12px;background:#f6f8fa;border:1px solid var(--line);border-radius:6px;padding:8px 10px;white-space:pre;overflow:auto;max-height:180px}
+.err{color:var(--danger);font-size:13px}
+
+#dlg .box{margin:auto;width:min(520px,92vw);background:var(--panel);border-radius:10px;padding:18px 20px}
+#dlg h3{margin:0 0 10px;font-size:16px}
+#dlg .msg{line-height:1.8}
+#dlg .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+#busy .box{margin:auto;width:min(420px,90vw);background:var(--panel);border-radius:10px;padding:18px 20px}
+#busy progress{width:100%;height:14px;margin-top:10px}
+#lb{align-items:center;justify-content:center;cursor:zoom-out}
+#lb img{max-width:94vw;max-height:90vh;box-shadow:0 4px 20px rgba(0,0,0,.5);background:#222}
+#lb .cap{position:fixed;bottom:12px;left:0;right:0;text-align:center;color:#fff;font-size:13px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:3000;max-width:90vw}
+#nosupport{display:none;background:#fde2e2;color:#7f1d1d;padding:10px 14px;border-bottom:1px solid #f5b5b5}
+</style>
+</head>
+<body>
+<div id="nosupport">このブラウザでは使えません。<b>Chrome</b> か <b>Edge</b> でこのファイルを開いてください。</div>
+<header>
+  <h1>写真整理アプリ</h1>
+  <button id="btnResume" style="display:none">前回の続きから</button>
+  <button id="btnSrc" class="primary">① 写真フォルダを開く</button>
+  <span id="srcName" class="folder"></span>
+  <button id="btnDst">② 保存先フォルダ</button>
+  <span id="dstName" class="folder"></span>
+  <span class="sep"></span>
+  <label class="rad">まとめる範囲 <input id="radius" type="range" min="0" max="100" step="1" value="40" title="左ほど細かく、右ほどザックリまとめます"> <span id="radiusVal" style="min-width:86px">100m</span></label>
+  <label class="rad" title="地図を拡大すると細かく、縮小するとザックリまとめます"><input id="chkAuto" type="checkbox" checked> 地図の拡大に合わせる</label>
+  <span class="sep"></span>
+  <button id="btnNoGps" disabled>位置情報なし 0枚</button>
+  <button id="btnHidden" disabled>地図に出さない 0枚</button>
+  <select id="tmpSel" style="display:none"></select>
+  <label class="rad"><input id="chkProps" type="checkbox" checked> 整理済みの物件を地図に出す</label>
+  <span id="stats"></span>
+</header>
+<main>
+  <div id="map"></div>
+  <aside>
+    <div id="sideHead"></div>
+    <div id="sideBody"></div>
+    <div id="sideFoot">
+      <span>選択中 <span class="cnt" id="selCnt">0</span> 枚</span>
+      <button id="btnClearSel" disabled>選択を全部外す</button>
+      <span class="spacer"></span>
+      <button id="btnMake" class="primary" disabled>選んだ写真で物件を作る →</button>
+    </div>
+  </aside>
+</main>
+
+<div id="step" class="overlay"><div class="box">
+  <div class="bhead"><h2>物件を作る</h2><span id="stepSub" style="color:var(--sub)"></span></div>
+  <div class="bbody">
+    <section class="blk">
+      <div class="stickyTop">
+        <h3>1. 工程を分ける（写真は古い順。つまみで区切りを決め、写真ごとに直すこともできます）</h3>
+        <div class="phasebar" id="phaseBar"></div>
+        <div class="sliders" id="sliders"></div>
+        <div id="tagBar">
+          <b style="color:#b3261e">竣工の分類</b>
+          <span>写真の下の「＋ 分類」で付けます（いくつでも）。□にチェックすると、まとめて付けられます。</span>
+          <button id="btnTagSel" class="primary" disabled>チェックした写真にまとめて付ける</button>
+          <button id="btnTagAll">竣工を全部チェック</button>
+          <button id="btnTagNone">チェックを外す</button>
+          <button id="btnTagEdit">分類の一覧を編集</button>
+        </div>
+      </div>
+      <div class="sgrid" id="sgrid"></div>
+    </section>
+    <section class="blk">
+      <h3>2. 物件情報</h3>
+      <div id="nearNote"></div>
+      <div class="modes">
+        <label><input type="radio" name="mode" value="new" checked> 新しい物件</label>
+        <label><input type="radio" name="mode" value="add"> 整理済みの物件に追加</label>
+        <select id="propSel" style="display:none;min-width:320px"></select>
+      </div>
+      <div class="form">
+        <label>工事コード <span class="err">*</span></label><input id="fCode" type="text" autocomplete="off">
+        <label>物件名 <span class="err">*</span></label><input id="fName" type="text" autocomplete="off">
+        <label>住所</label><input id="fAddr" type="text" autocomplete="off">
+        <label>備考</label><textarea id="fNote"></textarea>
+      </div>
+    </section>
+    <section class="blk">
+      <h3>3. 保存される名前（確認用）</h3>
+      <label id="convWrap" style="display:block;margin-bottom:8px"><input id="chkConv" type="checkbox" checked> iPhoneの写真（HEIC）はJPEGに変えて保存する <span style="color:var(--sub);font-size:12px">（撮影日・位置情報も残します。1枚3〜4秒かかります）</span></label>
+      <div id="planInfo" style="margin-bottom:6px"></div>
+      <div class="preview" id="planPrev"></div>
+    </section>
+  </div>
+  <div class="bfoot">
+    <button id="btnBack">← 戻る（選択はそのまま）</button>
+    <span id="stepErr" class="err"></span>
+    <span style="flex:1"></span>
+    <button id="btnDone" class="primary">完了（フォルダを作って保存）</button>
+  </div>
+</div></div>
+
+<div id="dlg" class="overlay"><div class="box"><h3 id="dlgTitle"></h3><div class="msg" id="dlgMsg"></div><div class="btns" id="dlgBtns"></div></div></div>
+<div id="busy" class="overlay"><div class="box"><div id="busyText">処理中…</div><progress id="busyProg" max="1" value="0"></progress></div></div>
+<div id="lb" class="overlay"><img alt=""><div class="cap"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/libheif-js@1.19.8/libheif-wasm/libheif-bundle.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/piexifjs/1.0.6/piexif.min.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const PHASES = ['基礎','躯体組','木工事','竣工'];
+const PCOL = ['var(--p0)','var(--p1)','var(--p2)','var(--p3)'];
+const INFO_FILE = '物件情報.json';
+const INFO_TXT = '物件情報.txt';
+const EXT = /\.(jpe?g|heic|heif|png)$/i;
+const NEAR_M = 200;
+
+const S = {
+  src:null, dst:null, photos:[], props:[], radius:100, auto:true, hidden:new Set(), tmp:new Map(),
+  clusters:[], markers:new Map(), sel:new Set(), view:null, lastIdx:null,
+};
+
+/* ---------- small helpers ---------- */
+const pad2 = n => String(n).padStart(2,'0');
+function fmtDT(t){const d=new Date(t);return `${d.getFullYear()}/${pad2(d.getMonth()+1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;}
+function fmtD(t){const d=new Date(t);return `${d.getFullYear()}/${pad2(d.getMonth()+1)}/${pad2(d.getDate())}`;}
+function ymd(t){const d=new Date(t);return `${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}`;}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function safeName(s){return String(s||'').replace(/[\\/:*?"<>|\r\n\t]/g,'＿').replace(/\s+$/,'').replace(/^\s+/,'').replace(/\.+$/,'');}
+function extOf(name){const m=/\.[^.]+$/.exec(name);return m?m[0]:'';}
+function hav(a1,o1,a2,o2){const r=6371000,t=Math.PI/180;const p1=a1*t,p2=a2*t,dp=(a2-a1)*t,dl=(o2-o1)*t;const a=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*r*Math.asin(Math.sqrt(a));}
+function lsGet(k){try{return localStorage.getItem(k);}catch{return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch{}}
+function toast(msg,ms=3500){const t=$('#toast');t.textContent=msg;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',ms);}
+function busy(text,done,total){$('#busy').classList.add('show');$('#busyText').textContent=text;const p=$('#busyProg');if(total){p.max=total;p.value=done;}else{p.removeAttribute('value');}}
+function busyEnd(){$('#busy').classList.remove('show');}
+function ask(title,html,buttons){
+  return new Promise(res=>{
+    $('#dlgTitle').textContent=title;$('#dlgMsg').innerHTML=html;const b=$('#dlgBtns');b.innerHTML='';
+    for(const bt of buttons){const e=document.createElement('button');e.textContent=bt.label;if(bt.cls)e.className=bt.cls;e.onclick=()=>{$('#dlg').classList.remove('show');res(bt.value);};b.appendChild(e);}
+    $('#dlg').classList.add('show');
+  });
+}
+const info = (title,html)=>ask(title,html,[{label:'OK',value:true,cls:'primary'}]);
+
+/* ---------- IndexedDB (縮小画像の使い回し・前回のフォルダ) ---------- */
+const dbP = new Promise((res)=>{
+  try{const r=indexedDB.open('photo-sorter-v1',1);
+    r.onupgradeneeded=()=>{r.result.createObjectStore('thumbs');r.result.createObjectStore('kv');};
+    r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);}catch{res(null);}
+});
+async function idbGet(store,key){try{const db=await dbP;if(!db)return undefined;return await new Promise((res,rej)=>{const q=db.transaction(store).objectStore(store).get(key);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}catch{return undefined;}}
+async function idbSet(store,key,val){try{const db=await dbP;if(!db)return;await new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');tx.objectStore(store).put(val,key);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}catch{}}
+
+async function ensurePerm(h,mode){
+  const o={mode};
+  if(await h.queryPermission(o)==='granted')return true;
+  try{return (await h.requestPermission(o))==='granted';}catch{return false;}
+}
+
+/* ---------- 縮小画像 ---------- */
+const thumbCache=new Map();
+const TQ={jpg:[],heic:[]};let runJ=0,runH=0;
+function isHeic(name){return /\.(heic|heif)$/i.test(name);}
+function thumb(p,prio){
+  if(thumbCache.has(p.key))return thumbCache.get(p.key);
+  const pr=new Promise(res=>{const q=isHeic(p.name)?TQ.heic:TQ.jpg;const job={p,res};prio?q.unshift(job):q.push(job);pump();});
+  thumbCache.set(p.key,pr);return pr;
+}
+function pump(){
+  while(runJ<4&&TQ.jpg.length){const j=TQ.jpg.shift();runJ++;makeThumb(j.p).then(j.res,()=>j.res(null)).finally(()=>{runJ--;pump();});}
+  while(runH<1&&TQ.heic.length){const j=TQ.heic.shift();runH++;makeThumb(j.p).then(j.res,()=>j.res(null)).finally(()=>{runH--;pump();});}
+}
+/* HEIC: libheif で読む。縮小画像はHEICの中の見本画像(320x240程度)を使うので速い（1枚0.1秒前後）。
+   本体の展開は1枚3〜4秒かかる（大きく表示・JPEG変換のときだけ） */
+let _LH=null;const getLH=()=>_LH||(_LH=window.libheif());
+function heicDecode(buf,wantThumb){
+  const LH=getLH();const ctx=LH.heif_context_alloc();const M=LH._malloc(64);let h=null,th=0,img=0;
+  try{
+    LH.heif_context_read_from_memory(ctx,new Uint8Array(buf));
+    h=LH.heif_js_context_get_primary_image_handle(ctx);
+    if(!h||!h.$$)throw new Error('HEICを読めませんでした');
+    const hp=h.$$.ptr;let target=hp;
+    if(wantThumb&&LH._heif_image_handle_get_number_of_thumbnails(hp)>0){
+      LH._heif_image_handle_get_list_of_thumbnail_IDs(hp,M,1);
+      LH._heif_image_handle_get_thumbnail(M+8,hp,LH.HEAPU32[M>>2],M+24);
+      if(LH.HEAP32[(M+8)>>2]===0){th=LH.HEAPU32[(M+24)>>2];target=th;}
+    }
+    LH._heif_decode_image(M+8,target,M+40,1,11,0); // RGB, interleaved RGBA
+    if(LH.HEAP32[(M+8)>>2]!==0)throw new Error('HEICを展開できませんでした');
+    img=LH.HEAPU32[(M+40)>>2];
+    const w=LH._heif_image_get_width(img,10),hh=LH._heif_image_get_height(img,10);
+    const dp=LH._heif_image_get_plane_readonly(img,10,M+32);const stride=LH.HEAP32[(M+32)>>2];
+    const id=new ImageData(w,hh);const H=LH.HEAPU8;
+    if(stride===w*4)id.data.set(H.subarray(dp,dp+w*hh*4));
+    else for(let y=0;y<hh;y++)id.data.set(H.subarray(dp+y*stride,dp+y*stride+w*4),y*w*4);
+    return id;
+  }finally{
+    if(img)LH._heif_image_release(img);if(th)LH._heif_image_handle_release(th);
+    if(h)try{LH.heif_image_handle_release(h);}catch{}
+    LH._free(M);try{LH.heif_context_free(ctx);}catch{}
+  }
+}
+async function decodeToBitmap(file,name,width,thumbOK){
+  const o=width?{resizeWidth:width,resizeQuality:'medium'}:undefined;
+  if(isHeic(name))return await createImageBitmap(heicDecode(await file.arrayBuffer(),!!thumbOK),o);
+  return await createImageBitmap(file,o);
+}
+/* HEIC → JPEG（撮影日・位置情報・機種を書き戻す） */
+function exifDate(t){const d=new Date(t);return `${d.getFullYear()}:${pad2(d.getMonth()+1)}:${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;}
+async function heicToJpeg(file,p){
+  const id=heicDecode(await file.arrayBuffer(),false);
+  const c=document.createElement('canvas');c.width=id.width;c.height=id.height;c.getContext('2d').putImageData(id,0,0);
+  const jpg=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92));c.width=c.height=0;
+  if(!jpg)throw new Error('JPEGにできませんでした');
+  let x={};try{x=await exifr.parse(file,{tiff:true,exif:true,gps:true,xmp:false,icc:false,iptc:false})||{};}catch{}
+  const z={},ex={},g={};
+  if(x.Make)z[piexif.ImageIFD.Make]=String(x.Make);
+  if(x.Model)z[piexif.ImageIFD.Model]=String(x.Model);
+  z[piexif.ImageIFD.Orientation]=1;
+  z[piexif.ImageIFD.Software]='photo-sorter (converted from HEIC)';
+  if(p.hasDate){const s=exifDate(p.t);z[piexif.ImageIFD.DateTime]=s;ex[piexif.ExifIFD.DateTimeOriginal]=s;ex[piexif.ExifIFD.DateTimeDigitized]=s;}
+  if(p.lat!=null){
+    g[piexif.GPSIFD.GPSVersionID]=[2,3,0,0];
+    g[piexif.GPSIFD.GPSLatitudeRef]=p.lat>=0?'N':'S';g[piexif.GPSIFD.GPSLatitude]=piexif.GPSHelper.degToDmsRational(Math.abs(p.lat));
+    g[piexif.GPSIFD.GPSLongitudeRef]=p.lon>=0?'E':'W';g[piexif.GPSIFD.GPSLongitude]=piexif.GPSHelper.degToDmsRational(Math.abs(p.lon));
+  }
+  const bin=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error);fr.readAsBinaryString(jpg);});
+  const out=piexif.insert(piexif.dump({'0th':z,'Exif':ex,'GPS':g}),bin);
+  const u8=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u8[i]=out.charCodeAt(i);
+  return new Blob([u8],{type:'image/jpeg'});
+}
+async function makeThumb(p){
+  const ck=p.key+'|'+p.lm;
+  let blob=await idbGet('thumbs',ck);
+  if(!blob){
+    const f=await p.h.getFile();
+    const bmp=await decodeToBitmap(f,p.name,360,true);
+    const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;c.getContext('2d').drawImage(bmp,0,0);bmp.close&&bmp.close();
+    blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.78));
+    if(blob)idbSet('thumbs',ck,blob);
+  }
+  return blob?URL.createObjectURL(blob):null;
+}
+async function showLarge(p){
+  const lb=$('#lb'),img=lb.querySelector('img');img.removeAttribute('src');
+  lb.querySelector('.cap').textContent=`${fmtDT(p.t)}　${p.rel}　（読み込み中…）`;lb.classList.add('show');
+  const small=await thumb(p,true);if(small&&!img.src)img.src=small;
+  try{
+    const f=await p.h.getFile();let url;
+    if(isHeic(p.name)){const bmp=await decodeToBitmap(f,p.name,1600);const c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;c.getContext('2d').drawImage(bmp,0,0);url=c.toDataURL('image/jpeg',0.85);}
+    else url=URL.createObjectURL(f);
+    if(lb.classList.contains('show'))img.src=url;
+  }catch{}
+  lb.querySelector('.cap').textContent=`${fmtDT(p.t)}　${p.rel}`;
+}
+$('#lb').onclick=()=>$('#lb').classList.remove('show');
+
+/* ---------- 地図 ---------- */
+const map=L.map('map').setView([36.2,138.25],5);
+const gsiAttr='<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>';
+const baseStd=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',{maxZoom:18,attribution:gsiAttr});
+const basePale=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:18,attribution:gsiAttr});
+const basePhoto=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',{maxZoom:18,attribution:gsiAttr});
+basePale.addTo(map);
+L.control.layers({'淡色地図':basePale,'標準地図':baseStd,'航空写真':basePhoto},null,{position:'topleft'}).addTo(map);
+const pinLayer=L.layerGroup().addTo(map);
+const propLayer=L.layerGroup().addTo(map);
+
+/* ---------- 写真フォルダの読み込み ---------- */
+async function walk(dir,path,out,skip){
+  if(path.length){try{await dir.getFileHandle(INFO_FILE);return;}catch{}} // 整理済みの物件フォルダは読まない
+  for await(const [name,h] of dir.entries()){
+    if(h.kind==='directory'){
+      if(name.startsWith('.')||name.startsWith('$'))continue;
+      const np=[...path,name];
+      if(skip&&skip.length===np.length&&skip.every((x,i)=>x===np[i]))continue;
+      await walk(h,np,out,skip);
+    }else if(EXT.test(name)){
+      out.push({h,name,dirPath:path,rel:[...path,name].join('/')});
+      if(out.length%50===0)busy(`フォルダを調べています… ${out.length}枚`);
+    }
+  }
+}
+function toDeg(v,ref){if(!Array.isArray(v))return typeof v==='number'?v:null;const d=v[0]+v[1]/60+v[2]/3600;return (ref==='S'||ref==='W')?-d:d;}
+function parseDate(v){
+  if(v instanceof Date&&!isNaN(v))return v.getTime();
+  if(typeof v==='string'){const m=/^(\d{4})[:\-](\d\d)[:\-](\d\d)[ T](\d\d):(\d\d):(\d\d)/.exec(v);if(m)return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime();}
+  return null;
+}
+async function readMeta(e){
+  const f=await e.h.getFile();
+  let lat=null,lon=null,t=null;
+  try{
+    const x=await exifr.parse(f,{tiff:true,exif:true,gps:true,ifd1:false,xmp:false,icc:false,iptc:false,jfif:false,ihdr:false,interop:false,makerNote:false,userComment:false});
+    if(x){
+      let la=x.latitude,lo=x.longitude;
+      if(!isFinite(la)||!isFinite(lo)){la=toDeg(x.GPSLatitude,x.GPSLatitudeRef);lo=toDeg(x.GPSLongitude,x.GPSLongitudeRef);}
+      if(isFinite(la)&&isFinite(lo)&&!(la===0&&lo===0)){lat=la;lon=lo;}
+      t=parseDate(x.DateTimeOriginal)??parseDate(x.CreateDate)??parseDate(x.DateTime);
+    }
+  }catch{}
+  const hasDate=t!=null;if(!hasDate)t=f.lastModified;
+  return {h:e.h,name:e.name,rel:e.rel,dirPath:e.dirPath,size:f.size,lm:f.lastModified,key:e.name+'|'+f.size,lat,lon,t,hasDate,done:false};
+}
+async function pool(items,n,fn,onProg){let i=0,d=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;await fn(items[k],k);d++;onProg&&onProg(d);}}));}
+
+async function loadSrc(){
+  let skip=null;
+  if(S.dst){try{skip=await S.src.resolve(S.dst);}catch{}}
+  busy('フォルダを調べています…');
+  const entries=[];
+  try{await walk(S.src,[],entries,skip);}catch(e){busyEnd();await info('読み込めませんでした',esc(e.message));return;}
+  const photos=new Array(entries.length);
+  await pool(entries,6,async(e,k)=>{photos[k]=await readMeta(e);},d=>{if(d%10===0||d===entries.length)busy(`撮影日と位置情報を読んでいます… ${d} / ${entries.length}枚`,d,entries.length);});
+  photos.forEach((p,i)=>p.id=i);
+  S.photos=photos;S.sel.clear();S.view=null;
+  $('#srcName').textContent=S.src.name;$('#srcName').title=S.src.name;
+  applyDone();rebuild();busyEnd();fitAll();
+  if(!photos.length)toast('このフォルダには写真（JPEG・HEIC）がありませんでした');
+}
+async function loadDst(){
+  const props=[];
+  for await(const [name,h] of S.dst.entries()){
+    if(h.kind!=='directory')continue;
+    try{const fh=await h.getFileHandle(INFO_FILE);const inf=JSON.parse(await (await fh.getFile()).text());props.push({dirName:name,dir:h,info:inf});}catch{}
+  }
+  props.sort((a,b)=>String(a.info.code).localeCompare(String(b.info.code),'ja'));
+  S.props=props;
+  $('#dstName').textContent=S.dst.name;$('#dstName').title=S.dst.name;
+}
+function applyDone(){
+  const keys=new Set();
+  for(const pr of S.props)for(const e of pr.info.photos||[])if(e.orig)keys.add(e.orig.name+'|'+e.orig.size);
+  for(const p of S.photos){p.done=keys.has(p.key);if(p.done)S.sel.delete(p.id);}
+}
+
+async function pickSrc(){
+  let h;try{h=await showDirectoryPicker({id:'photo-src',mode:'read'});}catch(e){if(e.name!=='AbortError')info('開けませんでした',esc(e.message));return;}
+  S.src=h;idbSet('kv','src',h);await loadSrc();
+}
+async function pickDst(){
+  let h;try{h=await showDirectoryPicker({id:'photo-dst',mode:'readwrite'});}catch(e){if(e.name!=='AbortError')info('開けませんでした',esc(e.message));return false;}
+  S.dst=h;idbSet('kv','dst',h);
+  busy('保存先の物件を調べています…');
+  try{await loadDst();}finally{busyEnd();}
+  applyDone();rebuild();
+  return true;
+}
+$('#btnSrc').onclick=pickSrc;
+$('#btnDst').onclick=pickDst;
+
+/* 前回の続き */
+(async()=>{
+  const src=await idbGet('kv','src'),dst=await idbGet('kv','dst');
+  if(!src&&!dst)return;
+  const b=$('#btnResume');b.style.display='';
+  b.textContent=`前回の続きから（${[src&&('写真: '+src.name),dst&&('保存先: '+dst.name)].filter(Boolean).join(' / ')}）`;
+  b.onclick=async()=>{
+    if(dst&&!S.dst){if(!await ensurePerm(dst,'readwrite')){b.textContent='もう一度押してください（保存先の許可）';return;}S.dst=dst;busy('保存先の物件を調べています…');try{await loadDst();}finally{busyEnd();}}
+    if(src&&!S.src){if(!await ensurePerm(src,'read')){b.textContent='もう一度押してください（写真フォルダの許可）';return;}S.src=src;await loadSrc();}
+    else{applyDone();rebuild();}
+    b.style.display='none';
+  };
+})();
+
+/* ---------- まとめ（クラスタ） ---------- */
+const vis=p=>!p.done&&!S.hidden.has(p.key);   // 地図・一覧に出す写真
+const byT=(a,b)=>a.t-b.t;
+const AUTO_PX=80; // 自動のとき: 画面上でこのくらい近い写真を1つにまとめる
+function autoRadius(){const z=map.getZoom(),lat=map.getCenter().lat;return Math.max(5,AUTO_PX*156543.03*Math.cos(lat*Math.PI/180)/Math.pow(2,z));}
+function curRadius(){return S.auto?autoRadius():S.radius;}
+function buildClusters(){
+  const list=S.photos.filter(p=>vis(p)&&p.lat!=null).sort(byT);
+  const R=curRadius();
+  const cs=[];
+  for(const p of list){
+    let best=null,bd=Infinity;
+    for(const c of cs){const d=hav(p.lat,p.lon,c.lat,c.lon);if(d<=R&&d<bd){best=c;bd=d;}}
+    if(!best)cs.push({id:cs.length,lat:p.lat,lon:p.lon,photos:[p]});
+    else{const n=best.photos.length;best.lat=(best.lat*n+p.lat)/(n+1);best.lon=(best.lon*n+p.lon)/(n+1);best.photos.push(p);}
+  }
+  S.clusters=cs;
+}
+function renderMarkers(){
+  pinLayer.clearLayers();S.markers.clear();
+  for(const c of S.clusters){
+    const rep=c.photos[c.photos.length-1];
+    const icon=L.divIcon({className:'pinwrap',html:`<div class="pin"><img alt=""><i class="cnt">${c.photos.length}</i><i class="selcnt"></i></div>`,iconSize:[64,75],iconAnchor:[32,75]});
+    const m=L.marker([c.lat,c.lon],{icon,riseOnHover:true,title:`${c.photos.length}枚　${fmtD(c.photos[0].t)}〜${fmtD(rep.t)}`}).addTo(pinLayer);
+    m.on('click',()=>openView({type:'cluster',ids:c.photos.map(p=>p.id)}));
+    S.markers.set(c.id,m);
+    thumb(rep).then(u=>{const el=m.getElement();if(el&&u)el.querySelector('img').src=u;});
+  }
+  renderProps();updateMarkers();
+}
+function renderProps(){
+  propLayer.clearLayers();
+  if(!$('#chkProps').checked)return;
+  for(const pr of S.props){
+    const i=pr.info;if(!isFinite(i.lat)||!isFinite(i.lon))continue;
+    const m=L.marker([i.lat,i.lon],{icon:L.divIcon({className:'propmk',html:`<div>${esc(i.code)} ${esc(i.name)}</div>`,iconSize:[0,0]}),zIndexOffset:-1000}).addTo(propLayer);
+    const ph=i.photos||[];
+    m.bindPopup(`<b>${esc(i.code)}　${esc(i.name)}</b><br>${esc(i.address||'')}<br>写真 ${ph.length}枚${ph.length?`（${fmtD(ph[0].t)}〜${fmtD(ph[ph.length-1].t)}）`:''}<br>フォルダ: ${esc(pr.dirName)}`);
+  }
+}
+function updateMarkers(){
+  const ids=new Set(S.view&&S.view.type==='cluster'?S.view.ids:[]);
+  for(const c of S.clusters){
+    const el=S.markers.get(c.id)?.getElement();if(!el)continue;
+    const n=c.photos.reduce((a,p)=>a+(S.sel.has(p.id)?1:0),0);
+    el.classList.toggle('has-sel',n>0);el.classList.toggle('active',c.photos.some(p=>ids.has(p.id)));
+    el.querySelector('.selcnt').textContent=`✓${n}`;
+  }
+}
+function fitAll(){
+  const pts=S.clusters.map(c=>[c.lat,c.lon]);
+  if(pts.length)map.fitBounds(L.latLngBounds(pts).pad(0.2),{maxZoom:16});
+}
+function rebuild(){buildClusters();renderMarkers();renderStats();renderView();}
+function renderStats(){
+  const all=S.photos.length,done=S.photos.filter(p=>p.done).length,ng=S.photos.filter(p=>vis(p)&&p.lat==null).length;
+  const hid=S.photos.filter(p=>!p.done&&S.hidden.has(p.key)).length,open=S.photos.filter(vis).length;
+  $('#stats').textContent=all?`写真 ${all.toLocaleString()}枚　未整理 ${open.toLocaleString()}枚（${S.clusters.length}か所）　整理済み ${done.toLocaleString()}枚`:'';
+  const b=$('#btnNoGps');b.textContent=`位置情報なし ${ng}枚`;b.disabled=!ng;
+  const h=$('#btnHidden');h.textContent=`地図に出さない ${hid}枚`;h.disabled=!hid;
+  $('#selCnt').textContent=S.sel.size;$('#btnMake').disabled=!S.sel.size;$('#btnClearSel').disabled=!S.sel.size;
+  renderTmpSel();
+}
+
+/* まとめる範囲（つまみは 10m〜3km を対数で） */
+const r2v=r=>Math.round(100*Math.log(Math.min(3000,Math.max(10,r))/10)/Math.log(300));
+const v2r=v=>{const r=10*Math.pow(300,v/100);return r<100?Math.round(r/5)*5:r<1000?Math.round(r/10)*10:Math.round(r/50)*50;};
+const fmtM=r=>r>=1000?(r/1000).toFixed(r>=10000?0:1)+'km':Math.round(r)+'m';
+function syncRadiusUI(){const r=curRadius();$('#radius').value=r2v(r);$('#radiusVal').textContent=fmtM(r)+(S.auto?'（自動）':'');$('#chkAuto').checked=S.auto;}
+S.radius=+(lsGet('ps-radius')||100);S.auto=lsGet('ps-auto')!=='0';syncRadiusUI();
+$('#radius').oninput=e=>{S.auto=false;S.radius=v2r(+e.target.value);syncRadiusUI();};
+$('#radius').onchange=()=>{lsSet('ps-radius',S.radius);lsSet('ps-auto','0');rebuild();};
+$('#chkAuto').onchange=e=>{S.auto=e.target.checked;if(!S.auto)S.radius=v2r(r2v(autoRadius()));lsSet('ps-auto',S.auto?'1':'0');lsSet('ps-radius',S.radius);syncRadiusUI();rebuild();};
+map.on('zoomend',()=>{syncRadiusUI();if(S.auto&&S.photos.length)rebuild();});
+$('#chkProps').onchange=renderProps;
+$('#btnNoGps').onclick=()=>openView({type:'nogps'});
+$('#btnHidden').onclick=()=>openView({type:'hidden'});
+
+/* 地図に出さない（消さない。ブラウザに覚えておき、いつでも戻せる） */
+idbGet('kv','hidden').then(h=>{if(Array.isArray(h)){h.forEach(k=>S.hidden.add(k));if(S.photos.length)rebuild();}});
+function setHidden(ps,on){
+  for(const p of ps){if(on)S.hidden.add(p.key);else S.hidden.delete(p.key);S.sel.delete(p.id);}
+  idbSet('kv','hidden',[...S.hidden]);
+  rebuild();
+  toast(on?`${ps.length}枚を地図に出さないようにしました（上の「地図に出さない」からいつでも戻せます）`:`${ps.length}枚を地図に戻しました`);
+}
+$('#btnClearSel').onclick=()=>{S.sel.clear();renderStats();renderView();updateMarkers();};
+
+/* 仮フォルダ（アプリの中だけの仮分け。写真ファイルは動かさない） */
+const TCOL=['#7c3aed','#db2777','#0891b2','#ca8a04','#4f46e5','#059669','#ea580c','#0d9488'];
+const jaSort=(a,b)=>a.localeCompare(b,'ja',{numeric:true});
+function tmpCounts(){const c=new Map();for(const p of S.photos){if(!vis(p))continue;const g=S.tmp.get(p.key);if(g)c.set(g,(c.get(g)||0)+1);}return new Map([...c].sort((a,b)=>jaSort(a[0],b[0])));}
+function tmpColor(name){const all=[...new Set(S.tmp.values())].sort(jaSort);return TCOL[Math.max(0,all.indexOf(name))%TCOL.length];}
+function saveTmp(){idbSet('kv','tmp',[...S.tmp]);}
+idbGet('kv','tmp').then(a=>{if(Array.isArray(a)){a.forEach(([k,v])=>S.tmp.set(k,v));if(S.photos.length)rebuild();}});
+function renderTmpSel(){
+  const c=tmpCounts(),s=$('#tmpSel');
+  s.style.display=c.size?'':'none';
+  s.innerHTML=`<option value="">仮フォルダ（${c.size}）を見る…</option>`+[...c].map(([n,k])=>`<option value="${esc(n)}">${esc(n)}（${k}枚）</option>`).join('');
+}
+$('#tmpSel').onchange=e=>{const v=e.target.value;e.target.value='';if(v)openView({type:'tmp',name:v});};
+async function assignTmp(ps){
+  const names=[...tmpCounts().keys()];
+  let v=await ask('仮フォルダに入れる',`選んだ <b>${ps.length}枚</b> をどの仮フォルダに入れますか？<br><span style="color:var(--sub);font-size:12px">写真ファイルは動きません。アプリの中だけの仮分けです。</span><br><br>
+    新しく作る: <input id="tmpNew" type="text" placeholder="例：3号地" style="width:180px">`,
+    [{label:'やめる',value:null},...names.map(n=>({label:`→ ${n}`,value:n})),{label:'新しく作って入れる',value:'__new',cls:'primary'}]);
+  if(v==='__new'){v=($('#tmpNew')?.value||'').trim();if(!v){toast('仮フォルダの名前を入れてください');return;}}
+  if(!v)return;
+  ps.forEach(p=>{S.tmp.set(p.key,v);S.sel.delete(p.id);});
+  saveTmp();renderStats();renderView();updateMarkers();
+  toast(`${ps.length}枚を仮フォルダ「${v}」に入れました`);
+}
+function unassignTmp(ps){ps.forEach(p=>S.tmp.delete(p.key));saveTmp();renderStats();renderView();toast(`${ps.length}枚を仮フォルダから外しました`);}
+async function renameTmp(name){
+  const ok=await ask('仮フォルダの名前を変える',`新しい名前: <input id="tmpRen" type="text" value="${esc(name)}" style="width:200px">`,[{label:'やめる',value:false},{label:'変える',value:true,cls:'primary'}]);
+  const nv=($('#tmpRen')?.value||'').trim();
+  if(!ok||!nv||nv===name)return;
+  for(const [k,v] of S.tmp)if(v===name)S.tmp.set(k,nv);
+  saveTmp();S.view={type:'tmp',name:nv};renderStats();renderView();
+}
+async function dissolveTmp(name){
+  if(!await ask('仮フォルダを解除',`仮フォルダ「${esc(name)}」を解除しますか？<br>写真はそのまま地図に残ります（未振り分けに戻ります）。`,[{label:'やめる',value:false},{label:'解除する',value:true,cls:'primary'}]))return;
+  for(const [k,v] of [...S.tmp])if(v===name)S.tmp.delete(k);
+  saveTmp();S.view=null;renderStats();renderView();updateMarkers();
+}
+
+/* ---------- 右側の一覧 ---------- */
+function basePhotos(){
+  if(!S.view)return[];
+  const t=S.view.type;
+  if(t==='nogps')return S.photos.filter(p=>vis(p)&&p.lat==null).sort(byT);
+  if(t==='hidden')return S.photos.filter(p=>!p.done&&S.hidden.has(p.key)).sort(byT);
+  if(t==='tmp')return S.photos.filter(p=>vis(p)&&S.tmp.get(p.key)===S.view.name).sort(byT);
+  const ids=new Set(S.view.ids);return S.photos.filter(p=>ids.has(p.id)&&vis(p)).sort(byT);
+}
+function viewPhotos(){
+  const b=basePhotos(),f=S.view&&S.view.filter;
+  if(!f)return b;
+  if(f==='__none')return b.filter(p=>!S.tmp.has(p.key));
+  return b.filter(p=>S.tmp.get(p.key)===f);
+}
+function openView(v){S.view=v;S.lastIdx=null;renderView();updateMarkers();}
+let io=null;
+function renderView(){
+  const head=$('#sideHead'),body=$('#sideBody');
+  if(io)io.disconnect();
+  const base=basePhotos();
+  if(!S.view||!base.length){
+    S.view=null;
+    head.innerHTML='<h2>使い方</h2>';
+    body.innerHTML=`<div class="help"><ol>
+      <li>上の <b>「① 写真フォルダを開く」</b> で写真が入っているフォルダを選ぶ（中のフォルダも全部読みます）</li>
+      <li><b>「② 保存先フォルダ」</b> で物件フォルダを作る場所を選ぶ（整理済みの写真は地図に出なくなります）</li>
+      <li>地図の写真をクリック → この欄（→ 右）に、その場所で撮った写真が古い順に出ます</li>
+      <li>写真をクリックして選ぶ（Shift＋クリックで範囲選択、ダブルクリックで大きく表示）</li>
+      <li>下の <b>「選んだ写真で物件を作る →」</b> で、工程分け・物件情報を入れて完了</li>
+    </ol>
+    ・写真は別の場所から選んで足すこともできます（選択は地図を移動しても残ります）<br>
+    ・まとめる広さは、「地図の拡大に合わせる」にチェックがあると、拡大で細かく・縮小でザックリ変わります。チェックを外すか「まとめる範囲」のつまみを動かすと、その広さで固定されます<br>
+    ・いらない写真は一覧で選んで「選んだ写真を地図に出さない」。消えずに隠れるだけで、上の「地図に出さない」から戻せます<br>
+    ・分譲地などで写真が混ざる場所は、選んで「仮フォルダに入れる」（例：3号地）。一覧の上のボタンで仮フォルダごとに見て、OKなら全部選んで物件を作ります<br>
+    ・iPhoneの写真（HEIC）は、保存のときにJPEGに変えられます（物件を作る画面の3.で選べます）<br>
+    ・竣工の写真には「暖炉」「タイル」のような分類をいくつでも付けられ、ファイル名に入ります（例：…_竣工_暖炉・タイル_20231211.jpg）。分類の一覧は自分で編集でき、このパソコンに保存されます</div>`;
+    return;
+  }
+  if(S.view.filter&&S.view.filter!=='__none'&&!base.some(p=>S.tmp.get(p.key)===S.view.filter))S.view.filter=null;
+  const list=viewPhotos();
+  const t=S.view.type,isHid=t==='hidden',isTmp=t==='tmp';
+  const cnt=new Map();let none=0;
+  base.forEach(p=>{const g=S.tmp.get(p.key);if(g)cnt.set(g,(cnt.get(g)||0)+1);else none++;});
+  const f=S.view.filter||'';
+  const chip=(val,label,n,col)=>`<button class="chip${f===val?' on':''}" data-f="${esc(val)}">${col?`<i style="background:${col}"></i>`:''}${esc(label)} ${n}</button>`;
+  const chips=(!isTmp&&cnt.size)?`<div class="chips">${chip('','すべて',base.length)}${chip('__none','未振り分け',none)}${[...cnt].sort((a,b)=>jaSort(a[0],b[0])).map(([n,k])=>chip(n,n,k,tmpColor(n))).join('')}</div>`:'';
+  const ids=list.map(p=>p.id);
+  const title=isTmp?`仮フォルダ「${esc(S.view.name)}」`:{nogps:'位置情報なしの写真',hidden:'地図に出さない写真',cluster:'この場所の写真'}[t];
+  head.innerHTML=`<h2>${isTmp?`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tmpColor(S.view.name)};margin-right:6px"></i>`:''}${title}　${list.length}枚</h2>
+    <div class="sub"></div>${chips}
+    <div class="tools"><button id="vAll">全部選ぶ</button><button id="vNone">この中の選択を外す</button>
+      <button id="vTmp" disabled>選んだ写真を仮フォルダに入れる</button><button id="vTmpOut" disabled>仮フォルダから外す</button>
+      <button id="vHide" disabled>${isHid?'選んだ写真を地図に戻す':'選んだ写真を地図に出さない'}</button>
+      ${isTmp?'<button id="vRen">名前を変える</button><button id="vDis">仮フォルダを解除</button>':''}
+      <button id="vClose">閉じる</button></div>`;
+  head.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{S.view.filter=b.dataset.f||null;S.lastIdx=null;renderView();});
+  $('#vAll').onclick=()=>{ids.forEach(i=>S.sel.add(i));afterSel();};
+  $('#vNone').onclick=()=>{ids.forEach(i=>S.sel.delete(i));afterSel();};
+  const selIn=()=>viewPhotos().filter(p=>S.sel.has(p.id));
+  $('#vHide').onclick=()=>{const ps=selIn();if(ps.length)setHidden(ps,!isHid);};
+  $('#vTmp').onclick=()=>{const ps=selIn();if(ps.length)assignTmp(ps);};
+  $('#vTmpOut').onclick=()=>{const ps=selIn().filter(p=>S.tmp.has(p.key));if(ps.length)unassignTmp(ps);};
+  if(isTmp){$('#vRen').onclick=()=>renameTmp(S.view.name);$('#vDis').onclick=()=>dissolveTmp(S.view.name);}
+  $('#vClose').onclick=()=>{S.view=null;renderView();updateMarkers();};
+  updateHeadSel();
+  if(!list.length){body.innerHTML='<div class="help">この絞り込みの写真はありません。</div>';return;}
+  body.innerHTML='<div class="grid">'+list.map((p,i)=>{const g=S.tmp.get(p.key);return `<div class="card${S.sel.has(p.id)?' on':''}" data-i="${i}" title="${esc(p.rel)}"><img alt=""><span class="chk"></span>${p.hasDate?'':'<span class="nogeo">日時不明</span>'}${g&&!isTmp?`<span class="tag" style="background:${tmpColor(g)}">${esc(g)}</span>`:''}<div class="dt">${fmtDT(p.t)}</div></div>`;}).join('')+'</div>';
+  io=new IntersectionObserver(ents=>{for(const en of ents){if(!en.isIntersecting)continue;const card=en.target;io.unobserve(card);const p=list[+card.dataset.i];thumb(p,true).then(u=>{if(u)card.querySelector('img').src=u;});}},{root:body,rootMargin:'200px'});
+  body.querySelectorAll('.card').forEach(c=>io.observe(c));
+  body.querySelector('.grid').onclick=e=>{
+    const card=e.target.closest('.card');if(!card)return;
+    const i=+card.dataset.i,p=list[i],on=!S.sel.has(p.id);
+    if(e.shiftKey&&S.lastIdx!=null){const [a,b]=[Math.min(S.lastIdx,i),Math.max(S.lastIdx,i)];for(let k=a;k<=b;k++)on?S.sel.add(list[k].id):S.sel.delete(list[k].id);}
+    else on?S.sel.add(p.id):S.sel.delete(p.id);
+    S.lastIdx=i;afterSel(true);
+  };
+  body.querySelector('.grid').ondblclick=e=>{const card=e.target.closest('.card');if(card)showLarge(list[+card.dataset.i]);};
+}
+function updateHeadSel(){
+  const list=viewPhotos(),sub=$('#sideHead .sub');if(!sub)return;
+  const sel=list.filter(p=>S.sel.has(p.id));
+  sub.textContent=list.length?`${fmtD(list[0].t)} 〜 ${fmtD(list[list.length-1].t)}（古い順）　この中で選択 ${sel.length}枚`:'';
+  const d=(id,off)=>{const b=$(id);if(b)b.disabled=off;};
+  d('#vHide',!sel.length);d('#vTmp',!sel.length);d('#vTmpOut',!sel.some(p=>S.tmp.has(p.key)));
+}
+function afterSel(light){
+  if(light){
+    const list=viewPhotos();
+    $('#sideBody').querySelectorAll('.card').forEach(c=>c.classList.toggle('on',S.sel.has(list[+c.dataset.i].id)));
+    updateHeadSel();
+  }else renderView();
+  renderStats();updateMarkers();
+}
+
+/* ---------- 竣工の分類（一覧は人ごとにこのパソコンへ保存。【】の行は見出し） ---------- */
+const TAGS_KEY='ps-tags';
+const KAN=3; // 竣工
+const TAGS_DEFAULT=['【場所】','外観','外部','玄関','LDK','リビング','ダイニング','キッチン','洗面','浴室','トイレ','階段','ホール','寝室','子ども部屋','和室','WIC','バルコニー',
+  '【設備・部位】','暖炉','造作家具','カウンター','照明','建具','床','壁','天井','屋根',
+  '【材料・色】','タイル','無垢材','塗り壁','サイディング'].join('\n');
+function tagText(){return lsGet(TAGS_KEY)??TAGS_DEFAULT;}
+function cleanTag(s){return safeName(s).replace(/[・_]/g,' ').replace(/\s+/g,' ').trim();}
+function tagGroups(){
+  const gs=[{name:'',tags:[]}],seen=new Set();
+  for(const raw of tagText().split(/\r?\n/)){
+    const s=raw.trim();if(!s)continue;
+    const m=/^[【\[](.+)[】\]]$/.exec(s);
+    if(m){gs.push({name:m[1].trim(),tags:[]});continue;}
+    const t=cleanTag(s);if(t&&!seen.has(t)){seen.add(t);gs[gs.length-1].tags.push(t);}
+  }
+  return gs.filter(g=>g.tags.length||g.name);
+}
+function tagOrder(){return tagGroups().flatMap(g=>g.tags);}
+function sortTags(a){const o=tagOrder();const ix=t=>{const i=o.indexOf(t);return i<0?1e9:i;};return [...new Set(a)].sort((x,y)=>ix(x)-ix(y)||jaSort(x,y));}
+function addTag(t){if(tagOrder().includes(t))return;lsSet(TAGS_KEY,tagText().replace(/\s+$/,'')+'\n'+t);}
+const tagLabel=a=>a&&a.length?a.join('・'):'';
+
+/* 分類を選ぶ画面。戻り値: 配列（[]＝分類なし）／null＝やめる */
+async function pickTags(cur,title,prev){
+  const sel=new Set(cur||[]);
+  const btns=[{label:'やめる',value:null},{label:'分類なし',value:'none'}];
+  if(prev&&prev.length)btns.push({label:`前の写真と同じ（${tagLabel(prev)}）`,value:'prev'});
+  btns.push({label:'OK',value:'ok',cls:'primary'});
+  const p=ask(title,`<div style="font-size:12px;color:var(--sub)">押して選ぶ（もう一度押すと外れます）。いくつでも選べます。ファイル名には一覧の順で入ります。</div>
+    <div id="tgBox" style="max-height:52vh;overflow:auto;margin:6px 0"></div>
+    <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="tgNew" type="text" placeholder="一覧にない分類を足す（例：ディープブルー）" style="flex:1"><button id="tgAdd">足す</button></div>
+    <div style="margin-top:8px"><button id="tgEditBtn" style="font-size:12px;padding:3px 10px">分類の一覧を編集</button></div>
+    <div id="tgEditArea" style="display:none;margin-top:8px"></div>`,btns);
+  const draw=()=>{
+    const gs=tagGroups(),known=new Set(gs.flatMap(g=>g.tags));
+    const extra=[...sel].filter(t=>!known.has(t));
+    const all=extra.length?[...gs,{name:'一覧にない分類',tags:extra}]:gs;
+    $('#tgBox').innerHTML=all.map(g=>`${g.name?`<div class="tgrp">${esc(g.name)}</div>`:''}<div class="tchips">${g.tags.map(t=>`<button class="tchip${sel.has(t)?' on':''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`).join('');
+    $('#tgBox').querySelectorAll('.tchip').forEach(b=>b.onclick=()=>{const t=b.dataset.t;sel.has(t)?sel.delete(t):sel.add(t);b.classList.toggle('on',sel.has(t));});
+  };
+  const add=()=>{const t=cleanTag($('#tgNew').value);if(!t)return;addTag(t);sel.add(t);$('#tgNew').value='';draw();};
+  $('#tgAdd').onclick=add;$('#tgNew').onkeydown=e=>{if(e.key==='Enter')add();};
+  $('#tgEditBtn').onclick=()=>{const a=$('#tgEditArea');a.style.display='';a.innerHTML=tagEditorHTML();bindTagEditor(draw);$('#tgEditBtn').style.display='none';};
+  draw();
+  const r=await p;
+  if(r==='ok')return sortTags([...sel]);
+  if(r==='none')return [];
+  if(r==='prev')return [...prev];
+  return null;
+}
+function tagEditorHTML(){return `<div style="font-size:12px;color:var(--sub);margin-bottom:4px">1行に1つ。【場所】のように【】で囲んだ行は見出しになります。上からの順番がファイル名の並び順です。</div>
+  <textarea id="tgTxt">${esc(tagText())}</textarea>
+  <div style="display:flex;gap:6px;margin-top:6px"><button id="tgSave" class="primary">一覧を保存</button><button id="tgReset">はじめの一覧に戻す</button></div>`;}
+function bindTagEditor(after){
+  $('#tgSave').onclick=()=>{lsSet(TAGS_KEY,$('#tgTxt').value);toast('分類の一覧を保存しました（このパソコンに残ります）');after&&after();};
+  $('#tgReset').onclick=()=>{$('#tgTxt').value=TAGS_DEFAULT;};
+}
+$('#btnTagEdit').onclick=async()=>{
+  const p=ask('分類の一覧を編集',tagEditorHTML(),[{label:'閉じる',value:true}]);
+  bindTagEditor(()=>{});await p;
+};
+
+/* ---------- 物件を作る ---------- */
+let ST=null;
+$('#btnMake').onclick=openStep;
+function openStep(){
+  const ps=S.photos.filter(p=>S.sel.has(p.id)).sort((a,b)=>a.t-b.t);
+  if(!ps.length)return;
+  const n=ps.length;
+  ST={list:ps.map(p=>({p,over:null,ex:false,tags:[],chk:false})),b:[Math.round(n/4),Math.round(n/2),Math.round(n*3/4)],mode:'new',prop:null};
+  const gs=[...new Set(ps.map(p=>S.tmp.get(p.key)).filter(Boolean))];
+  $('#stepSub').textContent=`${n}枚（${fmtD(ps[0].t)} 〜 ${fmtD(ps[n-1].t)}）`+(gs.length?`　仮フォルダ: ${gs.join('、')}`:'');
+  $('#stepErr').textContent='';
+  $('#fCode').value='';$('#fName').value='';$('#fAddr').value='';$('#fNote').value='';
+  document.querySelector('input[name=mode][value=new]').checked=true;
+  const sel=$('#propSel');
+  sel.innerHTML=S.props.map((pr,i)=>`<option value="${i}">${esc(pr.info.code)}　${esc(pr.info.name)}（${(pr.info.photos||[]).length}枚）</option>`).join('');
+  document.querySelector('input[name=mode][value=add]').disabled=!S.props.length;
+  // 近くの整理済み物件
+  const g=ps.filter(p=>p.lat!=null);let near=null;
+  if(g.length&&S.props.length){
+    const la=g.reduce((a,p)=>a+p.lat,0)/g.length,lo=g.reduce((a,p)=>a+p.lon,0)/g.length;
+    S.props.forEach((pr,i)=>{if(!isFinite(pr.info.lat))return;const d=hav(la,lo,pr.info.lat,pr.info.lon);if(d<=NEAR_M&&(!near||d<near.d))near={i,d};});
+  }
+  $('#nearNote').innerHTML=near?`<div class="note">近くに整理済みの物件「${esc(S.props[near.i].info.code)} ${esc(S.props[near.i].info.name)}」があります（約${Math.round(near.d)}m）。<button id="useNear">この物件に追加する</button></div>`:'';
+  if(near)$('#useNear').onclick=()=>{document.querySelector('input[name=mode][value=add]').checked=true;sel.value=near.i;setMode();};
+  $('#sgrid').innerHTML='';
+  $('#convWrap').style.display=ps.some(p=>isHeic(p.name))?'':'none';
+  setMode();renderSliders();renderSGrid();
+  $('#step .bbody').scrollTop=0;
+  $('#step').classList.add('show');
+}
+function phaseIdx(x,i){if(x.over!=null)return x.over;const b=ST.b;return i<b[0]?0:i<b[1]?1:i<b[2]?2:3;}
+function renderSliders(){
+  const n=ST.list.length,box=$('#sliders');
+  box.innerHTML=[0,1,2].map(k=>`<span class="lbl">${PHASES[k]} → ${PHASES[k+1]} の区切り</span><input type="range" min="0" max="${n}" step="1" value="${ST.b[k]}" data-k="${k}"><span class="val" id="sv${k}"></span>`).join('');
+  box.querySelectorAll('input').forEach(inp=>inp.oninput=()=>{
+    const k=+inp.dataset.k,v=+inp.value;ST.b[k]=v;
+    for(let j=k+1;j<3;j++)if(ST.b[j]<v)ST.b[j]=v;
+    for(let j=k-1;j>=0;j--)if(ST.b[j]>v)ST.b[j]=v;
+    box.querySelectorAll('input').forEach(o=>o.value=ST.b[+o.dataset.k]);
+    updatePhases();
+  });
+  updatePhases();
+}
+function updatePhases(){
+  const n=ST.list.length;
+  for(let k=0;k<3;k++){
+    const v=ST.b[k];const el=$('#sv'+k);
+    el.textContent=v>=n?`${PHASES[k+1]}は無し`:v<=0?`最初から${PHASES[k+1]}`:`${v+1}枚目（${fmtD(ST.list[v].p.t)}）から${PHASES[k+1]}`;
+  }
+  const cnt=[0,0,0,0];ST.list.forEach((x,i)=>{if(!x.ex)cnt[phaseIdx(x,i)]++;});
+  $('#phaseBar').innerHTML=cnt.map((c,k)=>`<div style="flex-grow:${c};background:${PCOL[k]}">${c?`${PHASES[k]} ${c}枚`:''}</div>`).join('')||'';
+  if(!cnt.some(Boolean))$('#phaseBar').innerHTML='<div style="flex-grow:1;background:#9ca3af">入れる写真がありません</div>';
+  $('#sgrid').querySelectorAll('.scard').forEach(card=>{
+    const i=+card.dataset.i,x=ST.list[i];if(!x)return;const ph=phaseIdx(x,i);
+    const band=card.querySelector('.band');band.style.background=PCOL[ph];
+    band.firstChild.textContent=x.ex?'入れない':PHASES[ph]+(x.over!=null?'（個別）':'');
+    card.classList.toggle('ex',x.ex);card.classList.toggle('ov',x.over!=null);
+    card.querySelector('.exb').textContent=x.ex?'戻す':'入れない';
+    const kan=!x.ex&&ph===KAN;card.classList.toggle('kan',kan);card.classList.toggle('chk',kan&&x.chk);
+    const tb=card.querySelector('.tgb');tb.textContent=x.tags.length?tagLabel(x.tags):'＋ 分類';tb.title=x.tags.length?tagLabel(x.tags):'竣工の分類を付ける';tb.classList.toggle('has',!!x.tags.length);
+    card.querySelector('.tg input').checked=x.chk;
+  });
+  const kans=ST.list.filter((x,i)=>!x.ex&&phaseIdx(x,i)===KAN),nchk=kans.filter(x=>x.chk).length;
+  $('#tagBar').classList.toggle('show',kans.length>0);
+  $('#btnTagSel').disabled=!nchk;$('#btnTagSel').textContent=`チェックした写真にまとめて付ける（${nchk}枚）`;
+  renderPlan();
+}
+function renderSGrid(){
+  const g=$('#sgrid');
+  g.innerHTML=ST.list.map((x,i)=>`<div class="scard" data-i="${i}">
+    <div class="band"><span></span><span>${i+1}</span></div>
+    <div class="im"><img alt="" title="クリックで大きく表示"></div>
+    <div class="meta">${fmtDT(x.p.t)}${x.p.hasDate?'':'（日時不明）'}</div>
+    <div class="ctl"><select><option value="">つまみ通り</option>${PHASES.map((p,k)=>`<option value="${k}">${p}</option>`).join('')}</select><button class="exb">入れない</button></div>
+    <div class="tg"><input type="checkbox" title="チェックして、上の「まとめて付ける」で一度に分類できます"><button class="tgb"></button></div>
+  </div>`).join('');
+  g.querySelectorAll('.scard').forEach(card=>{
+    const i=+card.dataset.i,x=ST.list[i];
+    thumb(x.p,true).then(u=>{if(u)card.querySelector('img').src=u;});
+    card.querySelector('img').onclick=()=>showLarge(x.p);
+    const s=card.querySelector('select');s.value=x.over??'';
+    s.onchange=()=>{x.over=s.value===''?null:+s.value;updatePhases();};
+    card.querySelector('.exb').onclick=()=>{x.ex=!x.ex;updatePhases();};
+    card.querySelector('.tg input').onchange=e=>{x.chk=e.target.checked;updatePhases();};
+    card.querySelector('.tgb').onclick=async()=>{
+      let prev=null;for(let j=i-1;j>=0;j--){const y=ST.list[j];if(!y.ex&&phaseIdx(y,j)===KAN&&y.tags.length){prev=y.tags;break;}}
+      const r=await pickTags(x.tags,`竣工の分類（${i+1}枚目）`,prev);
+      if(r){x.tags=r;updatePhases();}
+    };
+  });
+  updatePhases();
+}
+const kanList=()=>ST.list.filter((x,i)=>!x.ex&&phaseIdx(x,i)===KAN);
+$('#btnTagAll').onclick=()=>{kanList().forEach(x=>x.chk=true);updatePhases();};
+$('#btnTagNone').onclick=()=>{ST.list.forEach(x=>x.chk=false);updatePhases();};
+$('#btnTagSel').onclick=async()=>{
+  const xs=kanList().filter(x=>x.chk);if(!xs.length)return;
+  const r=await pickTags([],`チェックした ${xs.length}枚 に付ける分類`);
+  if(!r)return;
+  xs.forEach(x=>{x.tags=r;x.chk=false;});updatePhases();
+  toast(r.length?`${xs.length}枚に「${tagLabel(r)}」を付けました`:`${xs.length}枚の分類を外しました`);
+};
+function setMode(){
+  ST.mode=document.querySelector('input[name=mode]:checked').value;
+  const sel=$('#propSel');sel.style.display=ST.mode==='add'?'':'none';
+  const ro=ST.mode==='add';
+  $('#fCode').readOnly=ro;$('#fName').readOnly=ro;
+  if(ro){const pr=S.props[+sel.value];ST.prop=pr;if(pr){$('#fCode').value=pr.info.code||'';$('#fName').value=pr.info.name||'';$('#fAddr').value=pr.info.address||'';$('#fNote').value=pr.info.note||'';}}
+  else{if(ST.prop){$('#fCode').value='';$('#fName').value='';$('#fAddr').value='';$('#fNote').value='';}ST.prop=null;}
+  renderPlan();
+}
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=setMode);
+$('#propSel').onchange=setMode;
+['#fCode','#fName'].forEach(s=>$(s).oninput=renderPlan);
+const convOn=()=>$('#chkConv').checked;
+$('#chkConv').checked=lsGet('ps-conv')!=='0';
+$('#chkConv').onchange=()=>{lsSet('ps-conv',convOn()?'1':'0');renderPlan();};
+
+function makePlan(){
+  const code=safeName($('#fCode').value);
+  const old=(ST.mode==='add'&&ST.prop)?(ST.prop.info.photos||[]):[];
+  const items=[
+    ...old.map(e=>({kind:'old',e,t:e.t,phase:e.phase,tags:e.tags||[],ext:extOf(e.file)})),
+    ...ST.list.map((x,i)=>({x,i})).filter(o=>!o.x.ex).map(o=>{const ph=phaseIdx(o.x,o.i);return {kind:'new',p:o.x.p,t:o.x.p.t,phase:PHASES[ph],tags:ph===KAN?o.x.tags:[],conv:convOn()&&isHeic(o.x.p.name),ext:(convOn()&&isHeic(o.x.p.name))?'.jpg':extOf(o.x.p.name)};}),
+  ];
+  items.sort((a,b)=>a.t-b.t||(a.kind===b.kind?0:a.kind==='old'?-1:1));
+  const w=Math.max(3,String(items.length).length);
+  items.forEach((it,i)=>{it.seq=i+1;const tg=it.tags.length?'_'+it.tags.map(safeName).join('・'):'';it.file=`${code||'工事コード'}_${String(i+1).padStart(w,'0')}_${it.phase}${tg}_${ymd(it.t)}${it.ext}`;});
+  return items;
+}
+function folderName(){return ST.mode==='add'&&ST.prop?ST.prop.dirName:`${safeName($('#fCode').value)||'工事コード'}_${safeName($('#fName').value)||'物件名'}`;}
+function renderPlan(){
+  if(!ST)return;
+  const items=makePlan(),nw=items.filter(i=>i.kind==='new'),ch=items.filter(i=>i.kind==='old'&&i.e.file!==i.file);
+  $('#planInfo').innerHTML=`保存先: <b>${esc(S.dst?S.dst.name:'（未選択）')} \\ ${esc(folderName())}</b>　新しく入れる写真 <b>${nw.length}枚</b>`+(ST.mode==='add'?`　／ 今ある写真 ${items.length-nw.length}枚${ch.length?`（うち${ch.length}枚は撮影順に合わせて番号が変わります）`:''}`:'');
+  const lines=items.map(it=>`${it.kind==='new'?'＋':'　'} ${it.file}`+(it.kind==='old'&&it.e.file!==it.file?`　（← ${it.e.file}）`:''));
+  $('#planPrev').textContent=lines.length>14?[...lines.slice(0,8),`　 …（${lines.length-12}件）…`,...lines.slice(-4)].join('\n'):lines.join('\n');
+}
+$('#btnBack').onclick=()=>{$('#step').classList.remove('show');ST=null;};
+
+/* ---------- 完了 ---------- */
+async function renameFile(dir,from,to){
+  const fh=await dir.getFileHandle(from);
+  if(typeof fh.move==='function'){try{await fh.move(to);return;}catch{}}
+  const f=await fh.getFile();const nh=await dir.getFileHandle(to,{create:true});const w=await nh.createWritable();await w.write(f);await w.close();
+  if((await nh.getFile()).size!==f.size)throw new Error(`名前の変更に失敗しました: ${from}`);
+  await dir.removeEntry(from);
+}
+async function exists(dir,name,kind){try{kind==='dir'?await dir.getDirectoryHandle(name):await dir.getFileHandle(name);return true;}catch{return false;}}
+async function writeText(dir,name,text){const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(new Blob([text],{type:'text/plain'}));await w.close();}
+
+$('#btnDone').onclick=async()=>{
+  const err=$('#stepErr');err.textContent='';
+  const code=safeName($('#fCode').value),name=safeName($('#fName').value);
+  if(!code||!name){err.textContent='工事コードと物件名を入れてください';return;}
+  if(ST.mode==='add'&&!ST.prop){err.textContent='追加する物件を選んでください';return;}
+  if(!ST.list.some(x=>!x.ex)){err.textContent='入れる写真がありません';return;}
+  if(!S.dst){const ok=await ask('保存先フォルダ','物件フォルダを作る「保存先フォルダ」を選んでください。',[{label:'やめる',value:false},{label:'選ぶ',value:true,cls:'primary'}]);if(!ok||!await pickDst())return;}
+  if(!await ensurePerm(S.dst,'readwrite')){err.textContent='保存先に書き込む許可がありません';return;}
+  let dir,inf;
+  if(ST.mode==='new'){
+    const fn=`${code}_${name}`;
+    if(await exists(S.dst,fn,'dir')){
+      const d=await S.dst.getDirectoryHandle(fn);
+      if(await exists(d,INFO_FILE)){err.textContent=`「${fn}」はもう整理済みです。「整理済みの物件に追加」を選んでください`;return;}
+      if(!await ask('同じ名前のフォルダがあります',`保存先に「${esc(fn)}」というフォルダがすでにあります。この中に写真を入れますか？（今あるファイルはそのままです）`,[{label:'やめる',value:false},{label:'入れる',value:true,cls:'primary'}]))return;
+    }
+    dir=await S.dst.getDirectoryHandle(fn,{create:true});
+    inf={app:'写真整理アプリ',version:1,created:new Date().toISOString(),photos:[]};
+  }else{dir=ST.prop.dir;inf=ST.prop.info;}
+
+  const items=makePlan();
+  const olds=items.filter(i=>i.kind==='old'&&i.e.file!==i.file);
+  const news=items.filter(i=>i.kind==='new');
+  const total=olds.length*2+news.length;let done=0;
+  const copied=[],failed=[];
+  try{
+    // 今ある写真の番号を付け直す（ぶつからないように一度仮の名前にする）
+    for(const [k,it] of olds.entries()){it.tmp=`__tmp${k}_${it.e.file}`;await renameFile(dir,it.e.file,it.tmp);busy('今ある写真の番号を付け直しています…',++done,total);}
+    for(const it of olds){await renameFile(dir,it.tmp,it.file);busy('今ある写真の番号を付け直しています…',++done,total);}
+    // 新しい写真をコピー
+    for(const it of news){
+      busy(`${it.conv?'JPEGに変えて保存しています':'写真をコピーしています'}… ${done-olds.length*2+1} / ${news.length}枚`,done,total);
+      try{
+        if(await exists(dir,it.file))throw new Error('同じ名前のファイルがあります');
+        const f=await it.p.h.getFile();
+        const data=it.conv?await heicToJpeg(f,it.p):f;
+        const nh=await dir.getFileHandle(it.file,{create:true});const w=await nh.createWritable();await w.write(data);await w.close();
+        if((await nh.getFile()).size!==data.size)throw new Error('大きさが合いません');
+        copied.push(it);
+      }catch(e){failed.push({it,msg:e.message});}
+      done++;
+    }
+    // 物件情報
+    const ok=new Set(copied);
+    inf.code=code;inf.name=name;inf.address=$('#fAddr').value.trim();inf.note=$('#fNote').value.trim();inf.updated=new Date().toISOString();
+    inf.photos=items.filter(it=>it.kind==='old'||ok.has(it)).map(it=>it.kind==='old'?{...it.e,file:it.file,seq:it.seq}:
+      {file:it.file,seq:it.seq,t:it.t,taken:fmtDT(it.t),phase:it.phase,...(it.tags.length?{tags:[...it.tags]}:{}),lat:it.p.lat,lon:it.p.lon,hasDate:it.p.hasDate,...(it.conv?{converted:'HEIC→JPEG'}:{}),orig:{name:it.p.name,size:it.p.size,rel:it.p.rel,folder:S.src?.name||''}});
+    const g=inf.photos.filter(e=>isFinite(e.lat)&&e.lat!=null);
+    if(g.length){inf.lat=g.reduce((a,e)=>a+e.lat,0)/g.length;inf.lon=g.reduce((a,e)=>a+e.lon,0)/g.length;}
+    await writeText(dir,INFO_FILE,JSON.stringify(inf,null,2));
+    const cnt=PHASES.map(p=>`${p} ${inf.photos.filter(e=>e.phase===p).length}枚`).join(' / ');
+    const ph=inf.photos;
+    const tc=new Map();ph.forEach(e=>(e.tags||[]).forEach(t=>tc.set(t,(tc.get(t)||0)+1)));
+    const tline=tc.size?`竣工の分類: ${sortTags([...tc.keys()]).map(t=>`${t} ${tc.get(t)}枚`).join(' / ')}`:'';
+    await writeText(dir,INFO_TXT,[`工事コード: ${inf.code}`,`物件名: ${inf.name}`,`住所: ${inf.address}`,`備考: ${inf.note.replace(/\n/g,'\n      ')}`,``,
+      `写真: ${ph.length}枚（${ph.length?fmtD(ph[0].t)+' 〜 '+fmtD(ph[ph.length-1].t):''}）`,cnt,...(tline?[tline]:[]),``,`更新: ${fmtDT(Date.now())}`,
+      `※このフォルダは写真整理アプリで作りました。「${INFO_FILE}」は消さないでください（写真の追加に使います）。`].join('\r\n'));
+  }catch(e){
+    busyEnd();await info('途中で止まりました',`${esc(e.message)}<br>コピーできた写真: ${copied.length}枚`);
+    return;
+  }
+  busyEnd();
+  // 保存先の物件一覧を読み直す
+  try{await loadDst();}catch{}
+  const savedPhotos=copied.map(it=>it.p);
+  for(const x of ST.list)S.sel.delete(x.p.id);
+  for(const p of savedPhotos){p.done=true;S.tmp.delete(p.key);}
+  saveTmp();
+  $('#step').classList.remove('show');ST=null;
+  rebuild();
+
+  let msg=`「${esc(dir.name)}」に <b>${savedPhotos.length}枚</b> 保存しました。`;
+  if(failed.length)msg+=`<br><span class="err">コピーできなかった写真 ${failed.length}枚（地図に残ります）: ${failed.slice(0,3).map(f=>esc(f.it.p.name+' '+f.msg)).join('、')}</span>`;
+  if(!savedPhotos.length){await info('保存できませんでした',msg);return;}
+  const del=await ask('元の写真をどうしますか？',msg+`<br><br>写真フォルダ「${esc(S.src.name)}」にある元の写真 ${savedPhotos.length}枚を<br>・<b>残す</b>：そのまま残します（地図には出なくなります）<br>・<b>削除する</b>：<span class="err">ごみ箱に入らず、元に戻せません</span>`,
+    [{label:'残す',value:false,cls:'primary'},{label:`削除する（${savedPhotos.length}枚）`,value:true,cls:'danger'}]);
+  if(del){
+    const sure=await ask('本当に削除しますか？',`元の写真 ${savedPhotos.length}枚を削除します。<span class="err">元に戻せません。</span><br>コピーは「${esc(dir.name)}」に保存済みです。`,[{label:'やめる（残す）',value:false,cls:'primary'},{label:'削除する',value:true,cls:'danger'}]);
+    if(sure)await deleteOriginals(savedPhotos);
+  }
+};
+async function deleteOriginals(ps){
+  if(!await ensurePerm(S.src,'readwrite')){await info('削除できませんでした','写真フォルダを変更する許可がありませんでした。元の写真は残っています。');return;}
+  let ok=0,ng=0;
+  for(const [k,p] of ps.entries()){
+    busy(`元の写真を削除しています… ${k+1} / ${ps.length}枚`,k+1,ps.length);
+    try{let d=S.src;for(const n of p.dirPath)d=await d.getDirectoryHandle(n);await d.removeEntry(p.name);ok++;}catch{ng++;}
+  }
+  busyEnd();
+  toast(`元の写真を ${ok}枚 削除しました`+(ng?`（${ng}枚は削除できませんでした）`:''),5000);
+}
+
+/* ---------- 起動 ---------- */
+if(!('showDirectoryPicker' in window)){$('#nosupport').style.display='block';$('#btnSrc').disabled=true;$('#btnDst').disabled=true;}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#lb').classList.contains('show'))$('#lb').classList.remove('show');}});
+renderStats();renderView();
+</script>
+</body>
+</html>

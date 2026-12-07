@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>写真整理アプリ　使い方</title>
+<style>
+@page{size:A4 portrait;margin:9mm 10mm}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Meiryo","Yu Gothic",sans-serif;color:#1f2328;font-size:10.5pt;line-height:1.5}
+.page{max-width:190mm;margin:0 auto}
+header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:3px solid #0b6bcb;padding-bottom:4px;margin-bottom:6px}
+h1{margin:0;font-size:20pt;color:#0b6bcb;letter-spacing:.04em}
+.tag{font-size:9pt;color:#626a73}
+.lead{font-size:11.5pt;margin:4px 0 6px}
+.lead b{color:#0b6bcb}
+.env{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.env span{background:#eef4fb;border:1px solid #b9d3ef;border-radius:4px;padding:1px 8px;font-size:9.5pt}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.step{border:1px solid #d8dce1;border-radius:6px;padding:6px 8px;break-inside:avoid}
+.step h2{margin:0 0 4px;font-size:11pt;display:flex;align-items:center;gap:6px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#0b6bcb;color:#fff;font-size:10pt;flex-shrink:0}
+.step.kan .num{background:#d9443a}
+.step img{width:100%;max-height:37mm;object-fit:contain;object-position:left top;border:1px solid #c8ccd1;border-radius:4px;display:block}
+.step p{margin:4px 0 0;font-size:9.5pt}
+.wide{grid-column:1 / 3}.row{display:grid;grid-template-columns:1.75fr 1fr;gap:10px;align-items:start}.row p{margin:0 0 4px}
+.kanrow{display:grid;grid-template-columns:0.95fr 1fr;gap:8px;align-items:start}.kanrow img{max-height:50mm}.kanrow img.cards{max-height:26mm}
+.files{font-family:Consolas,"Meiryo",monospace;font-size:8.6pt;background:#f6f8fa;border:1px solid #d8dce1;border-radius:4px;padding:4px 8px;line-height:1.45;white-space:nowrap;overflow:hidden}
+.files .k{color:#d9443a;font-weight:bold}
+.files .h{font-family:"Meiryo";color:#626a73;font-size:8.6pt}
+.tips{margin-top:6px;border:1px solid #d8dce1;border-radius:6px;padding:4px 10px;font-size:9pt;line-height:1.4}
+.tips h3{margin:0 0 2px;font-size:10pt}
+.tips ul{margin:0;padding-left:18px}
+.link{margin-top:7px;display:flex;gap:12px;align-items:center;border:2px solid #0b6bcb;border-radius:8px;padding:7px 12px}
+.link .t{flex:1}
+.link .lbl{font-size:9pt;color:#626a73}
+.link a{font-size:15pt;font-weight:bold;color:#0b6bcb;word-break:break-all}
+.link .qr{text-align:center;font-size:8pt;color:#626a73}
+.link .qr img{width:24mm;height:24mm;display:block}
+.foot{margin-top:4px;font-size:8pt;color:#626a73;text-align:right}
+@media screen and (max-width:700px){.row{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.wide{grid-column:auto}.kanrow{grid-template-columns:1fr}.link{flex-direction:column;align-items:flex-start}.page{padding:10px}h1{font-size:17pt}.files{white-space:normal}}
+</style>
+</head>
+<body><div class="page">
+<header><h1>写真整理アプリ　使い方</h1><span class="tag">カイゼン提案 別紙　生産技術部 工事G　2026年12月</span></header>
+<div class="lead">現場写真を <b>位置情報 × 時系列 × 工程</b> で物件ごとにまとめ、<b>「工事コード_連番_工程_撮影日」</b> の名前を付けて物件フォルダへ一括保存するアプリです。</div>
+<div class="env"><span>パソコンの Chrome / Edge</span><span>インストール不要</span><span>費用0円</span><span>写真はパソコンの中だけで処理（外へ送りません）</span><span>iPhoneの写真（HEIC）もOK</span></div>
+
+<div class="steps">
+  <div class="step">
+    <h2><span class="num">1</span>写真フォルダを開く</h2>
+    <img src="g_map.png" alt="">
+    <p>「① 写真フォルダを開く」でスマホから取り込んだフォルダを選ぶと、撮影場所ごとに地図にまとまります。地図の写真を押すと、その場所の写真が古い順に並びます。</p>
+  </div>
+  <div class="step">
+    <h2><span class="num">2</span>工程を分ける</h2>
+    <img src="g_phase.png" alt="">
+    <p>選んだ写真で「物件を作る」。つまみを動かすだけで 基礎 → 躯体組 → 木工事 → 竣工 に分かれます。写真ごとに直したり、「入れない」にしたりもできます。</p>
+  </div>
+  <div class="step kan wide">
+    <h2><span class="num">3</span>竣工の写真に分類を付ける（いくつでも）</h2>
+    <div class="kanrow">
+      <img src="g_tagdlg.png" alt="">
+      <div>
+        <img class="cards" src="g_tagcards.png" alt="">
+        <p>「＋ 分類」で「暖炉」「タイル」のように<b>いくつでも</b>付けられます。□にチェックすれば何枚かまとめて付けられ、「前の写真と同じ」も1回で済みます。</p>
+        <p>分類の一覧は<b>自分で編集でき、パソコンに保存</b>されます。毎回同じ言葉から選ぶので、表記ゆれが起きません。</p>
+      </div>
+    </div>
+  </div>
+  <div class="step wide">
+    <h2><span class="num">4</span>工事コード・物件名を入れて完了 → 名前が付いて保存</h2>
+    <div class="files"><span class="h">保存先フォルダ ＞ 0001_サンプル邸 ＞</span><br>
+      0001_001_基礎_20230623.jpg　　0001_008_躯体組_20230828.jpg　　0001_014_木工事_20231010.jpg<br>
+      <span class="k">0001_020_竣工_外部・タテスリーラインサイディング・ディープブルー_20231114.jpg</span><br>
+      <span class="k">0001_021_竣工_暖炉・タイル_20231124.jpg</span>　　物件情報.txt（枚数・分類の集計）</div>
+    <p>ファイルの名前そのものが変わるので、エクスプローラーで「暖炉」「タイル」などと検索すれば、過去の物件からすぐに写真が見つかります。<b>設計・営業がお客様に完成イメージを見せたいとき</b>にも使えます。</p>
+  </div>
+</div>
+
+<div class="tips"><h3>ほかにも</h3><ul>
+  <li>整理しないまま溜まっている、過去の写真フォルダの整理にも使えます（整理済みの写真は地図に出なくなります）</li>
+  <li>あとから撮った写真は「整理済みの物件に追加」で、撮影順に番号を付け直して追加できます</li>
+  <li>分譲地など現場が近くて混ざる場所は、「仮フォルダ」（例：3号地）で先に分けられます</li>
+  <li>元の写真は、保存後に「残す」か「削除する」かを選べます（はじめは残す設定）</li>
+</ul></div>
+<div class="link">
+  <div class="t">
+    <div class="lbl">アプリはこちら（パソコンの Chrome / Edge で開いてください）</div>
+    <a href="https://sh-seisangizyutsu.github.io/photo-sort/">https://sh-seisangizyutsu.github.io/photo-sort/</a>
+    <div class="lbl" style="margin-top:2px">※スマホでは写真フォルダを開けないため使えません。右のQRコードは、この使い方のページです。</div>
+  </div>
+  <div class="qr"><img src="qr_guide.png" alt="">使い方（スマホ用）</div>
+</div>
+
+</div></body>
+</html>
+
+
+
+
+
+
+
+
